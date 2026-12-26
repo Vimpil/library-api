@@ -151,3 +151,7 @@ curl -X POST http://localhost:8000/api/books \
 # List books with filtering and pagination
 curl "http://localhost:8000/api/books?title=War&page=1&pageSize=10&sort=title&order=asc"
 ```
+
+## License
+
+[MIT](LICENSE)
