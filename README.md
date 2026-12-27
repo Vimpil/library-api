@@ -1,8 +1,10 @@
 # Library API
 
-REST API for managing books and authors built with Symfony 7.4 and SQLite.
+[![tests](https://github.com/Vimpil/library-api/actions/workflows/tests.yml/badge.svg)](https://github.com/Vimpil/library-api/actions/workflows/tests.yml)
 
-This project was implemented as a technical assignment with a predefined API and architecture requirements. In addition to standard CRUD operations, the specification required automatic request mapping in controllers and processing write operations through Symfony Messenger.
+A REST API for authors and books in Symfony 7.4 and SQLite, with separate contracts for `PUT` and `PATCH`, typed request DTOs, writes handled by Symfony Messenger command handlers, and 97 PHPUnit tests.
+
+It was written as a technical assignment with a predefined API. The specification required automatic request mapping in the controllers and all write operations to go through Messenger. It has not run in production.
 
 ## Requirements
 
@@ -48,9 +50,9 @@ php -S localhost:8000 -t public/
 php bin/phpunit
 ```
 
-97 tests, 229 assertions.
+97 tests, 229 assertions. They cover validation, pagination, filtering, sorting, relations between books and authors, update semantics, missing resources and error handling.
 
-The test suite covers API behavior, validation, pagination, filtering, sorting, relationships, update semantics, error handling, and edge cases.
+The tests use their own database, `var/test.db`, which is rebuilt from the migrations before each run. Your development data is not touched.
 
 ## API
 
@@ -69,71 +71,30 @@ The test suite covers API behavior, validation, pagination, filtering, sorting, 
 | PATCH  | `/api/books/{id}`   | Partially update a book                              |
 | DELETE | `/api/books/{id}`   | Delete a book                                        |
 
-Create, update, and delete operations return HTTP 202 immediately. The corresponding operations are dispatched through `Symfony Messenger` and executed by their message handlers.
+List endpoints accept `page` (from 1), `pageSize` (1 to 100, default 20), `sort`, `order` (`asc` or `desc`) and a substring filter: `name` for authors, `title` for books.
 
-## Architecture
+Invalid input returns 400 with a description of the problem, and a missing resource returns 404.
 
-* **Entities:** `Author`, `Book` — many-to-many relationship between authors and books
-* **DTOs:** separate request and response objects (`AuthorCreateRequest`, `BookPatchRequest`, `AuthorResponse`, etc.)
-* **Request mapping:** controllers use Symfony's automatic request mapping functionality to map incoming request data to typed request DTOs
-* **Messenger:** write operations are represented by commands (`CreateAuthorCommand`, `UpdateBookCommand`, etc.) and processed by dedicated handlers
-* **Transport:** synchronous Messenger transport, as permitted by the assignment
-* **Database:** SQLite with Doctrine migrations in `migrations/`
-* **Validation:** Symfony validation attributes on DTOs
-* **Tests:** PHPUnit coverage for API behavior and edge cases
+Create, update and delete return 202 with an empty body. This is what the specification asked for. See [Limitations](#limitations).
 
-## Implementation Notes
+## Design
 
-The implementation follows the assignment requirements while adding several improvements around validation, querying, and test coverage.
+| Part | Where | Why |
+| --- | --- | --- |
+| Entities `Author`, `Book` | [src/Entity](src/Entity) | Many-to-many relation |
+| Request and response DTOs | [src/Dto](src/Dto) | Create, `PUT` and `PATCH` have different rules, so each has its own class |
+| Automatic request mapping | [src/Controller](src/Controller) | Controllers receive typed, validated objects |
+| Commands and handlers | [src/Message](src/Message), [src/MessageHandler](src/MessageHandler) | Each write has one handler, which runs in a transaction |
+| Migrations | [migrations](migrations) | The schema is versioned |
 
-### Request handling
+`PUT` replaces a resource and requires all properties. `PATCH` changes only the fields that are sent and still validates them, for example it rejects a title of only spaces.
 
-Controllers use Symfony's automatic request mapping to convert incoming request data into dedicated request DTOs.
+## Limitations
 
-This keeps HTTP request parsing and validation separate from the application logic and allows different contracts for create, full update, and partial update operations.
-
-### Messenger-based writes
-
-Create, update, and delete operations are dispatched as Messenger commands.
-
-For example:
-
-* `CreateAuthorCommand`
-* `UpdateAuthorCommand`
-* `DeleteAuthorCommand`
-* `CreateBookCommand`
-* `UpdateBookCommand`
-* `DeleteBookCommand`
-
-The API returns HTTP 202 before the command handler performs the actual operation.
-
-The synchronous transport is used for the assignment, so the Messenger-based architecture can be demonstrated without requiring a separate message broker or worker infrastructure.
-
-### Validation and edge cases
-
-The implementation goes beyond the basic CRUD requirements and includes:
-
-* distinct `PUT` and `PATCH` semantics
-* validation of PATCH fields when they are present
-* rejection of whitespace-only values where applicable
-* validation of pagination and sorting parameters
-* explicit handling of missing resources
-* explicit handling of invalid author relationships
-* edge-case coverage in the test suite
-
-### List API
-
-Collection endpoints support:
-
-* filtering
-* pagination
-* configurable page size
-* sorting
-* validation of list query parameters
-
-### Testing
-
-The project contains 97 tests with 229 assertions covering successful operations as well as validation failures, invalid parameters, missing resources, relationships, update semantics, and other edge cases.
+- **No authentication.** Anybody who can reach the API can change the data.
+- **Messenger runs synchronously.** The handler finishes before the response is sent, so validation errors from a handler reach the client. With an asynchronous transport the client would get 202 first, and those errors would need another way back.
+- **A create does not return the new ID.** The client has to list the resources to find it.
+- SQLite suits the assignment and local use. It was not measured under load.
 
 ## Example Requests
 

@@ -1,4 +1,6 @@
 {
+    "name": "vimpil/library-api",
+    "description": "REST API for authors and books: Symfony 7.4, SQLite, Messenger command handlers, PHPUnit.",
     "type": "project",
     "license": "MIT",
     "minimum-stability": "stable",

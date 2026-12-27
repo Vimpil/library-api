@@ -179,6 +179,7 @@ final class BookController extends AbstractController
             return $this->json(['error' => $previous->getMessage()], $previous->getStatusCode());
         }
 
-        return $this->json(['error' => $e->getMessage()], 500);
+        // Details of unexpected errors stay on the server.
+        return $this->json(['error' => 'Internal server error.'], 500);
     }
 }

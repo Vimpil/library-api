@@ -30,8 +30,8 @@ doctrine:
 when@test:
     doctrine:
         dbal:
-            # "TEST_TOKEN" is typically set by ParaTest
-            dbname_suffix: '_test%env(default::TEST_TOKEN)%'
+            # The tests delete all rows, so they never use the development database.
+            url: 'sqlite:///%kernel.project_dir%/var/test.db'
 
 when@prod:
     doctrine:
